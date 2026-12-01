@@ -19,8 +19,14 @@ namespace Biblioteca.Controllers
         }
 
         // GET: Books
-        public async Task<IActionResult> Index(string? sortOrder, string? searchString)
+        public async Task<IActionResult> Index(string? sortOrder, string? currentFilter, string? searchString, int? pageNumber)
         {
+            if (searchString != null) pageNumber = 1;
+            else searchString = currentFilter;
+            ViewData["CurrentSort"] = sortOrder;
+            if (searchString != null) pageNumber = 1;
+            else searchString = currentFilter;
+            ViewData["CurrentSort"] = sortOrder;
             ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
             ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
             ViewData["CurrentFilter"] = searchString;
@@ -39,14 +45,13 @@ namespace Biblioteca.Controllers
                 _            => books.OrderBy(b => b.ID)
             };
 
-            var rows = await books
+            var rows = books
                 .Select(b => new BookListItem(b.ID, b.Title,
                     b.Author != null ? b.Author.FirstName + " " + b.Author.LastName : "",
                     b.Genre != null ? b.Genre.Name : "",
-                    b.Price, b.Orders.Count))
-                .ToListAsync();
+                    b.Price, b.Orders.Count));
 
-            return View(rows);
+            return View(await PaginatedList<BookListItem>.CreateAsync(rows, Math.Max(1, pageNumber ?? 1), 10));
         }
 
         // GET: Books/Details/5
