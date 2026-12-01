@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Biblioteca.Data;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<LibraryContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("LibraryContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.")));
@@ -8,6 +8,16 @@ builder.Services.AddDbContext<LibraryContext>(options =>
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var database = scope.ServiceProvider.GetRequiredService<LibraryContext>();
+    database.Database.Migrate();
+    using var transaction = database.Database.BeginTransaction();
+    LibrarySeed.Seed(database);
+    transaction.Commit();
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
