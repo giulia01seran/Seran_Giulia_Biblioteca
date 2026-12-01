@@ -65,7 +65,9 @@ namespace Biblioteca.Controllers
             var book = await _context.Book
                 .Include(b => b.Author)
                 .Include(b => b.Genre)
-                .FirstOrDefaultAsync(m => m.ID == id);
+                .Include(b => b.Orders).ThenInclude(o => o.Customer)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.ID == id);
             if (book == null)
             {
                 return NotFound();
