@@ -41,6 +41,16 @@ namespace Biblioteca.Controllers
                 return NotFound();
             }
 
+            var years = await _context.Book
+                .Where(book => book.AuthorID == id)
+                .GroupBy(book => book.AuthorID)
+                .Select(group => new
+                {
+                    First = group.Min(book => book.Year),
+                    Last = group.Max(book => book.Year)
+                }).SingleOrDefaultAsync();
+            ViewData["FirstYear"] = years?.First;
+            ViewData["LastYear"] = years?.Last;
             return View(author);
         }
 

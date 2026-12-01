@@ -19,11 +19,8 @@ namespace Biblioteca.Controllers
         }
 
         // GET: Books
-        public async Task<IActionResult> Index(string? sortOrder, string? currentFilter, string? searchString, int? pageNumber)
+        public async Task<IActionResult> Index(string? sortOrder, string? currentFilter, string? searchString, int? pageNumber, decimal? minPrice, decimal? maxPrice)
         {
-            if (searchString != null) pageNumber = 1;
-            else searchString = currentFilter;
-            ViewData["CurrentSort"] = sortOrder;
             if (searchString != null) pageNumber = 1;
             else searchString = currentFilter;
             ViewData["CurrentSort"] = sortOrder;
@@ -31,21 +28,28 @@ namespace Biblioteca.Controllers
             ViewData["AuthorSortParm"] = sortOrder == "author" ? "author_desc" : "author";
             ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
             ViewData["CurrentFilter"] = searchString;
+            ViewData["MinPrice"] = minPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            ViewData["MaxPrice"] = maxPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             var books = _context.Book.AsNoTracking();
 
             if (!string.IsNullOrEmpty(searchString))
                 books = books.Where(b => b.Title.Contains(searchString));
 
+            if (minPrice.HasValue)
+                books = books.Where(b => b.Price >= minPrice.Value);
+            if (maxPrice.HasValue)
+                books = books.Where(b => b.Price <= maxPrice.Value);
+
             books = sortOrder switch
             {
-                "title"      => books.OrderBy(b => b.Title),
-                "title_desc" => books.OrderByDescending(b => b.Title),
-                "price"      => books.OrderBy(b => b.Price),
-                "price_desc" => books.OrderByDescending(b => b.Price),
+                "title"      => books.OrderBy(b => b.Title).ThenBy(b => b.ID),
+                "title_desc" => books.OrderByDescending(b => b.Title).ThenBy(b => b.ID),
+                "price"      => books.OrderBy(b => b.Price).ThenBy(b => b.ID),
+                "price_desc" => books.OrderByDescending(b => b.Price).ThenBy(b => b.ID),
                 "author" => books.OrderBy(b => b.Author!.LastName).ThenBy(b => b.Author!.FirstName).ThenBy(b => b.ID),
                 "author_desc" => books.OrderByDescending(b => b.Author!.LastName).ThenByDescending(b => b.Author!.FirstName).ThenBy(b => b.ID),
-                _            => books.OrderBy(b => b.ID)
+                _            => books.OrderByDescending(b => b.Orders.Count).ThenBy(b => b.ID)
             };
 
             var rows = books
@@ -54,7 +58,7 @@ namespace Biblioteca.Controllers
                     b.Genre != null ? b.Genre.Name : "",
                     b.Price, b.Orders.Count));
 
-            return View(await PaginatedList<BookListItem>.CreateAsync(rows, Math.Max(1, pageNumber ?? 1), 10));
+            return View(await PaginatedList<BookListItem>.CreateAsync(rows, Math.Max(1, pageNumber ?? 1), 8));
         }
 
         // GET: Books/Details/5
