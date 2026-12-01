@@ -32,7 +32,9 @@ namespace Biblioteca.Controllers
                 return NotFound();
             }
 
-            var author = await _context.Author
+            var author = await _context.Author.AsNoTracking()
+                .Include(a => a.Books).ThenInclude(b => b.Genre)
+                .Include(a => a.Books).ThenInclude(b => b.Orders)
                 .FirstOrDefaultAsync(m => m.ID == id);
             if (author == null)
             {
