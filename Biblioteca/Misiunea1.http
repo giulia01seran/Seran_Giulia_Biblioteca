@@ -1,0 +1,77 @@
+@host = https://localhost:7238
+@testBookId = INLOCUITI_CU_ID_DIN_CEREREA_6
+
+### 1. 
+GET {{host}}/api/v2/books
+
+### 2. 
+GET {{host}}/api/v2/books?genre=SF
+
+### 3. 
+GET {{host}}/api/v2/books?genre=SF&page=2
+
+### 4. 
+GET {{host}}/api/v2/books/3
+
+### 5. 
+GET {{host}}/api/v2/books/999
+
+### 6. 
+POST {{host}}/api/v2/books
+Content-Type: application/json
+
+{ "title": "Carte de test", "price": 25 }
+
+### 7. Trimiteți EXACT aceeași cerere încă o dată
+POST {{host}}/api/v2/books
+Content-Type: application/json
+
+{ "title": "Carte de test", "price": 25 }
+
+### 8. (setați testBookId la ID-ul de la cererea 6)
+PATCH {{host}}/api/v2/books/{{testBookId}}
+Content-Type: application/json
+
+{ "price": 30 }
+
+### 9. (setați testBookId la ID-ul de la cererea 6)
+DELETE {{host}}/api/v2/books/{{testBookId}}
+
+### 10. Trimiteți EXACT aceeași cerere încă o dată
+DELETE {{host}}/api/v2/books/{{testBookId}}
+
+### 11. 
+POST {{host}}/api/v2/books
+Content-Type: application/json
+
+{ "title": "", "price": -5 }
+
+### 12. Doar prețul este greșit
+POST {{host}}/api/v2/books
+Content-Type: application/json
+
+{ "title": "Carte corectă", "price": -5 }
+
+### 13. Preț greșit la modificare
+PATCH {{host}}/api/v2/books/3
+Content-Type: application/json
+
+{ "price": 0 }
+
+### 2a. Controller: cărți SF
+GET {{host}}/api/books?genre=SF
+
+### 2a. Controller: cartea 3
+GET {{host}}/api/books/3
+
+### 2b. Documentul OpenAPI
+GET {{host}}/openapi/v1.json
+
+### 3. Recomandarea pentru cartea 3 (rulați de trei ori)
+POST {{host}}/api/v2/books/3/pitch
+
+### 3. Recomandarea pentru cartea 37
+POST {{host}}/api/v2/books/37/pitch
+
+### 3. Întrebare despre catalog
+GET {{host}}/api/v2/ask?q=Ce%20c%C4%83r%C8%9Bi%20de%20Liviu%20Rebreanu%20ave%C8%9Bi%20%C3%AEn%20bibliotec%C4%83%20%C8%99i%20sunt%20disponibile%3F
