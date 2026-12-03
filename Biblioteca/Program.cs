@@ -1,62 +1,104 @@
 using Microsoft.EntityFrameworkCore;
+using Biblioteca.Models;
 using Biblioteca.Data;
 using Biblioteca.Api;
+using Scalar.AspNetCore;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
-using Scalar.AspNetCore;
+using Microsoft.Extensions.ML;
+
+// Laboratorul 1 - Proiectul initial Biblioteca
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<LibraryContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("LibraryContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.")));
+
+var connectionString = builder.Configuration
+    .GetConnectionString("LibraryContext")
+    ?? throw new InvalidOperationException(
+        "Connection string 'LibraryContext' not found.");
+
+builder.Services.AddDbContext<LibraryContext>(
+    options => options.UseSqlServer(connectionString));
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
-IChatClient chat = new OllamaApiClient(new Uri("http://localhost:11434"), "llama3.2");
+
+// Laboratorul 3 - Integrarea modelului AI local
+IChatClient chat = new OllamaApiClient(
+    new Uri("http://localhost:11434"),
+    "llama3.2");
+
 builder.Services.AddChatClient(chat);
 
+// Laboratorul 4 - Sistem de recomandari ML.NET
+builder.Services
+    .AddPredictionEnginePool<BookRating, BookRatingPrediction>()
+    .FromFile(
+        modelName: "BookRecommender",
+        filePath: "MLModels/BookRecommender.zip",
+        watchForChanges: true);
+
 var app = builder.Build();
-
-app.MapLibraryApi();
-
-app.MapPost("/api/v2/books/{id:int}/pitch", async (
-    int id, LibraryContext db, IChatClient ai, CancellationToken cancellationToken) =>
-{
-    var book = await db.Book.Include(b => b.Author).Include(b => b.Genre)
-        .FirstOrDefaultAsync(b => b.ID == id, cancellationToken);
-    if (book is null) return Results.NotFound();
-
-    List<ChatMessage> messages =
-    [
-        new(ChatRole.System, "Ești bibliotecar. Răspunde în română, în cel mult 2 propoziții."),
-        new(ChatRole.User, $"Recomandă „{book.Title}” de {book.Author?.FullName} " +
-                           $"({book.Genre?.Name}). Descriere: {book.Description}")
-    ];
-    var response = await ai.GetResponseAsync(messages, cancellationToken: cancellationToken);
-    return Results.Ok(new { book.Title, Pitch = response.Text });
-});
-
-app.MapGet("/api/v2/ask", async (string q, IChatClient ai, CancellationToken cancellationToken) =>
-    (await ai.GetResponseAsync(q, cancellationToken: cancellationToken)).Text);
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+}
 
-    using var scope = app.Services.CreateScope();
-    var database = scope.ServiceProvider.GetRequiredService<LibraryContext>();
-    database.Database.Migrate();
-    using var transaction = database.Database.BeginTransaction();
-    LibrarySeed.Seed(database);
-    transaction.Commit();
+// Laboratorul 3 - Minimal API
+app.MapLibraryApi();
+
+// Laboratorul 3 - Recomandari generate de AI
+app.MapPost("/api/v2/books/{id:int}/pitch",
+    async (int id, LibraryContext db, IChatClient ai) =>
+    {
+        var b = await db.Book
+            .Include(x => x.Author)
+            .Include(x => x.Genre)
+            .FirstOrDefaultAsync(x => x.ID == id);
+
+        if (b is null)
+            return Results.NotFound();
+
+        List<ChatMessage> messages =
+        [
+            new(ChatRole.System,
+                "Ești bibliotecar. Răspunde în română, în cel mult 2 propoziții."),
+
+            new(ChatRole.User,
+                $"Recomandă „{b.Title}” de {b.Author?.FullName} " +
+                $"({b.Genre?.Name}). Descriere: {b.Description}")
+        ];
+
+        ChatResponse r = await ai.GetResponseAsync(messages);
+
+        return Results.Ok(new
+        {
+            b.Title,
+            Pitch = r.Text
+        });
+    });
+
+// Laboratorul 3 - Intrebari adresate modelului AI
+app.MapGet("/api/v2/ask",
+    async (string q, IChatClient ai) =>
+        (await ai.GetResponseAsync(q)).Text);
+
+// Initializarea bazei de date
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<LibraryContext>();
+
+    db.Database.Migrate();
+    LibrarySeed.Seed(db);
 }
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
@@ -66,15 +108,15 @@ app.UseRouting();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
 app.MapControllerRoute(
     name: "start",
     pattern: "start",
-    defaults: new { controller = "Home", action = "Index" })
-    .WithStaticAssets();
+    defaults: new { controller = "Home", action = "Index" });
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
-
 
 app.Run();
