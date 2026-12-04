@@ -32,13 +32,17 @@
                 <input asp-for="Description" class="form-control" />
                 <span asp-validation-for="Description" class="text-danger"></span>
             </div>
+            <button type="button" id="suggest" class="btn btn-outline-secondary btn-sm mt-1">
+                Sugerează genul
+            </button>
+            <span id="suggestion" class="ms-2 text-muted"></span>
             <div class="form-group">
                 <label asp-for="AuthorID" class="control-label"></label>
-                <select asp-for="AuthorID" class ="form-control" asp-items="ViewBag.AuthorID"></select>
+                <select asp-for="AuthorID" class="form-control" asp-items="ViewBag.AuthorID"></select>
             </div>
             <div class="form-group">
                 <label asp-for="GenreID" class="control-label"></label>
-                <select asp-for="GenreID" class ="form-control" asp-items="ViewBag.GenreID"></select>
+                <select asp-for="GenreID" class="form-control" asp-items="ViewBag.GenreID"></select>
             </div>
             <div class="form-group">
                 <input type="submit" value="Create" class="btn btn-primary" />
@@ -52,5 +56,28 @@
 </div>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script>
+        document.getElementById("suggest").addEventListener("click", async () => {
+            const description = document.getElementById("Description").value;
+            const output = document.getElementById("suggestion");
+
+            const response = await fetch('@Url.Action("SuggestGenre", "Books")', {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ description })
+            });
+
+            if (!response.ok) {
+                output.textContent = "Sugestia nu a putut fi generată.";
+                return;
+            }
+
+            const result = await response.json();
+            output.textContent =
+                `${result.genre} (${Math.round(result.confidence * 100)}% încredere)`;
+        });
+    </script>
 }

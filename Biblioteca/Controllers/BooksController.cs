@@ -6,11 +6,31 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Biblioteca.Models;
-
+using Microsoft.Extensions.ML;
 namespace Biblioteca.Controllers
 {
     public class BooksController : Controller
     {
+        public record SuggestGenreRequest(string Description);
+
+        [HttpPost]
+        public IActionResult SuggestGenre(
+            [FromBody] SuggestGenreRequest req,
+            [FromServices] PredictionEnginePool<BookText, GenrePrediction> pool)
+        {
+            if (string.IsNullOrWhiteSpace(req.Description))
+                return BadRequest("Descrierea este goală.");
+
+            var prediction = pool.Predict(
+                "GenreClassifier",
+                new BookText { Description = req.Description });
+
+            return Json(new
+            {
+                genre = prediction.Genre,
+                confidence = prediction.Score.Max()
+            });
+        }
         private readonly LibraryContext _context;
 
         public BooksController(LibraryContext context)
