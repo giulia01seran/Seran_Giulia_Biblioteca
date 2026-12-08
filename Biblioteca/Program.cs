@@ -46,7 +46,13 @@ builder.Services.AddPredictionEnginePool<BookText, GenrePrediction>()
 builder.Services.AddGrpc();
 builder.Services.AddScoped<RecommendationService>();
 
+builder.Services.AddMcpServer()
+    .WithHttpTransport()
+    .WithToolsFromAssembly();
+
 var app = builder.Build();
+
+app.MapMcp("/mcp");
 
 app.MapGrpcService<RecommenderGrpcService>();
 
