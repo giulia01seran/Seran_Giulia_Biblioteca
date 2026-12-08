@@ -43,7 +43,12 @@ builder.Services.AddPredictionEnginePool<BookText, GenrePrediction>()
         modelName: "GenreClassifier",
         filePath: "MLModels/GenreClassifier.zip",
         watchForChanges: true);
+builder.Services.AddGrpc();
+builder.Services.AddScoped<RecommendationService>();
+
 var app = builder.Build();
+
+app.MapGrpcService<RecommenderGrpcService>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -54,57 +59,12 @@ if (app.Environment.IsDevelopment())
 // Laboratorul 3 - Minimal API
 app.MapLibraryApi();
 app.MapGet("/api/v2/readers/{id:int}/recommendations",
-    async (int id, int? top, LibraryContext db,
-           PredictionEnginePool<BookRating, BookRatingPrediction> pool) =>
+    async (int id, int? top, RecommendationService service, CancellationToken ct) =>
     {
-        var n = Math.Clamp(top ?? 5, 1, 20);
-
-        var rated = await db.Rating
-            .Where(r => r.ReaderId == id)
-            .Select(r => r.BookID)
-            .ToListAsync();
-
-        var candidates = await db.Book.AsNoTracking()
-            .Where(b => !rated.Contains(b.ID))
-            .Select(b => new { b.ID, b.Title })
-            .ToListAsync();
-
-        var recs = candidates
-            .Select(b => new RecommendationDto(
-                b.ID,
-                b.Title,
-                pool.Predict("BookRecommender",
-                    new BookRating { UserId = id, BookId = b.ID }).Score,
-                false))
-            .Where(r => !float.IsNaN(r.Score))
-            .OrderByDescending(r => r.Score)
-            .Take(n)
-            .ToList();
-
-        if (recs.Count == 0)
-        {
-            // Aici adăugăm regula de rezervă la pasul următor.
-            recs = await db.Rating.AsNoTracking()
-     
-            .Where(r => !rated.Contains(r.BookID))
-     
-            .GroupBy(r => new { r.BookID, r.Book.Title })
-
-            .Where(g => g.Count() >= 170)
-
-            .OrderByDescending(g => (float)g.Average(r => r.Stars))
-
-            .ThenBy(g => g.Key.BookID)
-     
-            .Take(n)
-    
-            .Select(g => new RecommendationDto(
-        
-             g.Key.BookID, g.Key.Title, (float)g.Average(r => r.Stars), true))
-            .ToListAsync();
-        }
-
-        return TypedResults.Ok(recs);
+        var recommendations = await service.RecommendAsync(id, top ?? 5, ct);
+        return TypedResults.Ok(recommendations
+            .Select(r => new RecommendationDto(r.BookId, r.Title, r.Score, r.Fallback))
+            .ToList());
     })
 .WithTags("Recomandări");
 // Laboratorul 3 - Recomandari generate de AI
