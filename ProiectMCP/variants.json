@@ -1,0 +1,17 @@
+{
+  "C2": {
+    "search_books": "Caută în catalog.",
+    "get_book_details": "Afișează detaliile unei cărți.",
+    "recommend_books": "Recomandă cărți.",
+    "top_books_by_price": "Sortează cărțile după preț.",
+    "books_by_author": "Listează cărțile unui autor."
+  },
+  "C3": {
+    "search_books": "Caută în catalog după un termen din titlu sau din numele autorului, de exemplu «Aveți Enigma Otiliei?». Întoarce cel mult 10 potriviri cu ID, titlu, autor, gen, an și preț.",
+    "get_book_details": "Arată detaliile unei cărți când ai ID-ul ei, de exemplu «Cât costă cartea cu ID 14?». Întoarce autorul, genul, anul, prețul, descrierea și numărul de comenzi. Dacă ai doar titlul, caută întâi cartea cu search_books.",
+    "recommend_books": "Oferă recomandări personalizate pentru un cititor identificat prin readerId, de exemplu «Ce să citesc mai departe? Sunt cititorul 57». Pentru un cititor fără evaluări întoarce lista de rezervă.",
+    "top_books_by_price": "Afișează cele mai scumpe sau cele mai ieftine cărți din întregul catalog, de exemplu «Arată două cărți ieftine» (mostExpensive=false, top=2).",
+    "books_by_author": "Listează până la 10 cărți pentru un nume de autor, de exemplu «Listează cărțile autorului Mihail Sadoveanu», cu ID, titlu, autor, gen, an și preț."
+  }
+}
+
