@@ -94,7 +94,7 @@ public class DocumentIndex
         }, ct);
     }
 
-    public async Task<List<DocumentHit>> SearchAsync(string query, int top, string? source, CancellationToken ct = default)
+    public async Task<List<DocumentHit>> SearchAsync(string query, int top, string? source, CancellationToken ct = default, bool roundScores = true)
     {
         var options = source is null
             ? null
@@ -103,7 +103,7 @@ public class DocumentIndex
         var hits = new List<DocumentHit>();
         await foreach (var r in _collection.SearchAsync(query, top, options, ct))
             hits.Add(new DocumentHit(r.Record.Source, r.Record.Title, r.Record.Text,
-                                     Math.Round(r.Score ?? 0, 3)));
+                                     roundScores ? Math.Round(r.Score ?? 0, 3) : r.Score ?? 0));
         return hits;
     }
 }
