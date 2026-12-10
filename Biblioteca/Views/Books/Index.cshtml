@@ -71,3 +71,8 @@
    asp-route-currentFilter="@ViewData["CurrentFilter"]"
    class="btn btn-outline-primary @nextDisabled">Înainte</a>
 <span class="ms-2">Pagina @Model.PageIndex din @Model.TotalPages</span>
+
+@if (TempData["IndexWarning"] is string warning)
+{
+    <div class="alert alert-warning" role="status">@warning</div>
+}

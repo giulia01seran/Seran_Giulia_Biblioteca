@@ -34,11 +34,13 @@ namespace Biblioteca.Controllers
         private readonly LibraryContext _context;
 
         private readonly DocumentIndex _index;
+        private readonly ILogger<BooksController> _logger;
 
-        public BooksController(LibraryContext context, DocumentIndex index)
+        public BooksController(LibraryContext context, DocumentIndex index, ILogger<BooksController> logger)
         {
             _context = context;
             _index = index;
+            _logger = logger;
         }
 
         // GET: Books
@@ -125,7 +127,7 @@ namespace Biblioteca.Controllers
             {
                 _context.Add(book);
                 await _context.SaveChangesAsync();
-                await _index.IndexBookAsync(_context, book.ID);
+                await UpdateSearchIndexAsync(book.ID);
                 return RedirectToAction(nameof(Index));
             }
             ViewData["AuthorID"] = new SelectList(_context.Author.OrderBy(a => a.LastName).ToList(), "ID", "FullName", book.AuthorID);
@@ -178,7 +180,7 @@ namespace Biblioteca.Controllers
             try
             {
                 await _context.SaveChangesAsync();
-                await _index.IndexBookAsync(_context, book.ID);
+                await UpdateSearchIndexAsync(book.ID);
             }
             catch (DbUpdateConcurrencyException) when (!BookExists(id))
             {
@@ -227,6 +229,19 @@ namespace Biblioteca.Controllers
             await _context.SaveChangesAsync();
             await _index.RemoveBookAsync(id);
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task UpdateSearchIndexAsync(int bookId)
+        {
+            try
+            {
+                await _index.IndexBookAsync(_context, bookId);
+            }
+            catch (Exception ex) when (ex is HttpRequestException)
+            {
+                _logger.LogWarning(ex, "Cartea {BookId} a fost salvată, dar indexarea a eșuat.", bookId);
+                TempData["IndexWarning"] = "Cartea a fost salvată. Căutarea semantică se poate actualiza după repornirea Ollama și o nouă salvare.";
+            }
         }
 
         private bool BookExists(int id)
