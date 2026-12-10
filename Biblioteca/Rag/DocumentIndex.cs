@@ -42,7 +42,7 @@ public class DocumentIndex
 
         // 2 · descrierile cărților din baza de date (câte un fragment pe carte)
         var books = await db.Book.AsNoTracking()
-            .Where(b => b.Description != null)
+            .Where(b => !string.IsNullOrWhiteSpace(b.Description))
             .Select(b => new
             {
                 b.ID, b.Title, b.Description,
@@ -52,21 +52,46 @@ public class DocumentIndex
             .ToListAsync(ct);
 
         foreach (var b in books)
-        {
-            var text = $"{b.Title}, de {b.Author} ({b.Genre}). {b.Description}";
-            await _collection.UpsertAsync(new DocumentChunk
-            {
-                Id = $"carte-{b.ID}",
-                Source = "carte",
-                Title = $"{b.Title} (ID {b.ID})",
-                Text = text,
-                Embedding = text
-            }, ct);
-        }
+            await UpsertBookAsync(b.ID, b.Title, b.Description!, b.Author, b.Genre, ct);
 
         Count = parts.Count + books.Count;
         _log.LogInformation("RAG: {Parts} fragmente din regulament ({Mode}) + {Books} cărți indexate.",
             parts.Count, chunkMode, books.Count);
+    }
+
+    public async Task IndexBookAsync(LibraryContext db, int bookId, CancellationToken ct = default)
+    {
+        var book = await db.Book.AsNoTracking().Where(b => b.ID == bookId)
+            .Select(b => new
+            {
+                b.ID, b.Title, b.Description,
+                Author = b.Author == null ? "" : b.Author.FirstName + " " + b.Author.LastName,
+                Genre = b.Genre == null ? "" : b.Genre.Name
+            }).FirstOrDefaultAsync(ct);
+
+        if (book is null || string.IsNullOrWhiteSpace(book.Description))
+        {
+            await RemoveBookAsync(bookId, ct);
+            return;
+        }
+
+        await UpsertBookAsync(book.ID, book.Title, book.Description, book.Author, book.Genre, ct);
+    }
+
+    public Task RemoveBookAsync(int bookId, CancellationToken ct = default)
+        => _collection.DeleteAsync($"carte-{bookId}", ct);
+
+    private async Task UpsertBookAsync(int id, string title, string description, string author, string genre, CancellationToken ct)
+    {
+        var text = $"{title}, de {author} ({genre}). {description}";
+        await _collection.UpsertAsync(new DocumentChunk
+        {
+            Id = $"carte-{id}",
+            Source = "carte",
+            Title = $"{title} (ID {id})",
+            Text = text,
+            Embedding = text
+        }, ct);
     }
 
     public async Task<List<DocumentHit>> SearchAsync(string query, int top, string? source, CancellationToken ct = default)

@@ -33,9 +33,12 @@ namespace Biblioteca.Controllers
         }
         private readonly LibraryContext _context;
 
-        public BooksController(LibraryContext context)
+        private readonly DocumentIndex _index;
+
+        public BooksController(LibraryContext context, DocumentIndex index)
         {
             _context = context;
+            _index = index;
         }
 
         // GET: Books
@@ -122,6 +125,7 @@ namespace Biblioteca.Controllers
             {
                 _context.Add(book);
                 await _context.SaveChangesAsync();
+                await _index.IndexBookAsync(_context, book.ID);
                 return RedirectToAction(nameof(Index));
             }
             ViewData["AuthorID"] = new SelectList(_context.Author.OrderBy(a => a.LastName).ToList(), "ID", "FullName", book.AuthorID);
@@ -174,6 +178,7 @@ namespace Biblioteca.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+                await _index.IndexBookAsync(_context, book.ID);
             }
             catch (DbUpdateConcurrencyException) when (!BookExists(id))
             {
@@ -220,6 +225,7 @@ namespace Biblioteca.Controllers
             }
 
             await _context.SaveChangesAsync();
+            await _index.RemoveBookAsync(id);
             return RedirectToAction(nameof(Index));
         }
 
